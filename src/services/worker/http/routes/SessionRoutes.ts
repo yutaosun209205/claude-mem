@@ -14,7 +14,7 @@ import { DatabaseManager } from '../../DatabaseManager.js';
 import { SDKAgent } from '../../SDKAgent.js';
 import { GeminiAgent, isGeminiSelected, isGeminiAvailable } from '../../GeminiAgent.js';
 import { OpenRouterAgent, isOpenRouterSelected, isOpenRouterAvailable } from '../../OpenRouterAgent.js';
-import type { WorkerService } from '../../../worker-service.js';
+import { ZhipuAgent, isZhipuSelected, isZhipuAvailable } from '../../ZhipuAgent.js';import type { WorkerService } from '../../../worker-service.js';
 import { BaseRouteHandler } from '../BaseRouteHandler.js';
 import { SessionEventBroadcaster } from '../../events/SessionEventBroadcaster.js';
 import { SessionCompletionHandler } from '../../session/SessionCompletionHandler.js';
@@ -51,8 +51,15 @@ export class SessionRoutes extends BaseRouteHandler {
    * Note: Session linking via contentSessionId allows provider switching mid-session.
    * The conversationHistory on ActiveSession maintains context across providers.
    */
-  private getActiveAgent(): SDKAgent | GeminiAgent | OpenRouterAgent {
-    if (isOpenRouterSelected()) {
+  private getActiveAgent(): SDKAgent | GeminiAgent | OpenRouterAgent | ZhipuAgent {
+    if (isZhipuSelected()) {
+      if (isZhipuAvailable()) {
+        logger.debug('SESSION', 'Using Zhipu agent');
+        return this.zhipuAgent;
+      } else {
+        throw new Error('Zhipu provider selected but no API key configured. Set CLAUDE_MEM_ZHIPU_API_KEY in settings or ZHIPU_API_KEY environment variable.');
+      }
+    }    if (isOpenRouterSelected()) {
       if (isOpenRouterAvailable()) {
         logger.debug('SESSION', 'Using OpenRouter agent');
         return this.openRouterAgent;
@@ -74,8 +81,10 @@ export class SessionRoutes extends BaseRouteHandler {
   /**
    * Get the currently selected provider name
    */
-  private getSelectedProvider(): 'claude' | 'gemini' | 'openrouter' {
-    if (isOpenRouterSelected() && isOpenRouterAvailable()) {
+  private getSelectedProvider(): 'claude' | 'gemini' | 'openrouter' | 'zhipu' {
+    if (isZhipuSelected() && isZhipuAvailable()) {
+      return 'zhipu';
+    }    if (isOpenRouterSelected() && isOpenRouterAvailable()) {
       return 'openrouter';
     }
     return (isGeminiSelected() && isGeminiAvailable()) ? 'gemini' : 'claude';
